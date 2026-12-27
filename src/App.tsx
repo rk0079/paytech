@@ -137,6 +137,20 @@ export default function App() {
     try { const {error}=await supabase.from("paytech_payroll_runs").update({status:"approved",approved_at:new Date().toISOString()}).eq("id",run.id).eq("status","draft"); if(error)throw error; setNotice("Payroll approved. Payment and statutory remittance remain separate actions."); await refresh(session.user.id); setSelectedRun(null); }
     catch(e:any){setError(e.message)} finally{setBusy(false)}
   }
+  async function markRunPaid(run:any) {
+    if(!supabase || !run || run.status!=="approved") return;
+    if(!window.confirm("Confirm that payroll was actually disbursed outside PayTech? This records status only and does not transfer money.")) return;
+    setBusy(true);setError("");
+    try { const {data,error}=await supabase.from("paytech_payroll_runs").update({status:"paid",paid_at:new Date().toISOString()}).eq("id",run.id).eq("status","approved").select().single();if(error)throw error;if(!data)throw new Error("Payroll status changed; refresh and review again.");await supabase.from("paytech_audit_log").insert({company_id:run.company_id,action:"payroll_marked_paid",entity_type:"payroll_run",entity_id:run.id,details:{pay_period:run.pay_period,net_total:run.net_total}});setNotice("Payroll marked paid. No bank transfer was initiated.");await refresh(session.user.id);setSelectedRun(data);}
+    catch(e:any){setError(e.message)}finally{setBusy(false)}
+  }
+  function exportPayrollRegister(run:any) {
+    const items=run.items||[];if(!items.length){setError("No payroll line items are loaded for this run.");return}
+    const cols=["employee_code","employee_name","gross_pay","statutory_wages","employee_pf","employer_pf","employee_esi","employer_esi","professional_tax","total_deductions","net_pay","employer_cost"];
+    const quote=(v:any)=>'"'+String(v??"").replaceAll('"','""')+'"';
+    const body=[cols.join(","),...items.map((x:any)=>cols.map(k=>quote(x[k])).join(","))].join("\r\n");
+    const blob=new Blob(["\uFEFF"+body],{type:"text/csv;charset=utf-8"});const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download="PayTech_Payroll_Register_"+run.pay_period+".csv";a.click();URL.revokeObjectURL(u);
+  }
   const totalGross=active.reduce((s,e)=>s+e.gross,0);
   if (loading) return <div className="loading"><div className="brand-mark">P</div><span>Preparing your workspace…</span></div>;
   if (!session) return <main className="auth-page"><div className="auth-art"><div className="brand"><div className="brand-mark">P</div><span>paytech</span></div><div><span className="eyebrow">PEOPLE · PAYROLL · COMPLIANCE</span><h1>Payroll, without the chaos.</h1><p>One clear workspace for every company, every employee and every pay cycle.</p><div className="auth-stat"><strong>India-ready</strong><span>Built for statutory payroll workflows</span></div></div><span className="muted">A calmer way to run your people operations.</span></div><form className="auth-card" onSubmit={signIn}><span className="eyebrow">WELCOME TO PAYTECH</span><h2>{authMode==="in"?"Sign in to your account":"Create your account"}</h2><p>Access your companies, payroll runs and compliance workspace.</p><label>Email address<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required placeholder="you@company.com"/></label><label>Password<input type="password" minLength={8} value={authPassword} onChange={e=>setAuthPassword(e.target.value)} required placeholder="At least 8 characters"/></label>{error&&<div className="alert error">{error}</div>}<button className="primary wide" disabled={busy}>{busy?"Please wait…":authMode==="in"?"Sign in":"Create account"}</button><button type="button" className="text-button" onClick={()=>setAuthMode(authMode==="in"?"up":"in")}>{authMode==="in"?"New to PayTech? Create an account":"Already registered? Sign in"}</button><small>By continuing, you agree to use this system in accordance with your organisation’s policies.</small></form></main>;
