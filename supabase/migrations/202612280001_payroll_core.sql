@@ -1,5 +1,6 @@
 -- PayTech payroll core. Apply after Supabase Auth is enabled.
 create extension if not exists pgcrypto;
+create schema if not exists private;
 
 create table if not exists public.paytech_companies (
  id uuid primary key default gen_random_uuid(),
@@ -120,19 +121,24 @@ create table if not exists public.paytech_audit_log (
  created_at timestamptz not null default now()
 );
 
-create or replace function public.paytech_can_access(cid uuid) returns boolean
-language sql stable security definer set search_path=public,auth as $$
- select exists(select 1 from public.paytech_companies c where c.id=cid and c.owner_id=auth.uid())
- or exists(select 1 from public.paytech_members m where m.company_id=cid and m.user_id=auth.uid())
-$$;
-create or replace function public.paytech_can_edit(cid uuid) returns boolean
-language sql stable security definer set search_path=public,auth as $$
- select exists(select 1 from public.paytech_companies c where c.id=cid and c.owner_id=auth.uid())
- or exists(select 1 from public.paytech_members m where m.company_id=cid and m.user_id=auth.uid()
- and m.role in ('company_admin','hr','payroll_manager'))
-$$;
-revoke all on function public.paytech_can_access(uuid),public.paytech_can_edit(uuid) from public;
-grant execute on function public.paytech_can_access(uuid),public.paytech_can_edit(uuid) to authenticated;
+create or replace function private.paytech_can_access(cid uuid) returns boolean
+language sql stable security definer set search_path='' as $
+ select auth.uid() is not null and (
+   exists(select 1 from public.paytech_companies c where c.id=cid and c.owner_id=auth.uid())
+   or exists(select 1 from public.paytech_members m where m.company_id=cid and m.user_id=auth.uid())
+ )
+$;
+create or replace function private.paytech_can_edit(cid uuid) returns boolean
+language sql stable security definer set search_path='' as $
+ select auth.uid() is not null and (
+   exists(select 1 from public.paytech_companies c where c.id=cid and c.owner_id=auth.uid())
+   or exists(select 1 from public.paytech_members m where m.company_id=cid and m.user_id=auth.uid()
+   and m.role in ('company_admin','hr','payroll_manager'))
+ )
+$;
+revoke all on function private.paytech_can_access(uuid),private.paytech_can_edit(uuid) from public;
+grant usage on schema private to authenticated;
+grant execute on function private.paytech_can_access(uuid),private.paytech_can_edit(uuid) to authenticated;
 
 alter table public.paytech_companies enable row level security;
 alter table public.paytech_members enable row level security;
@@ -143,9 +149,9 @@ alter table public.paytech_statutory_rules enable row level security;
 alter table public.paytech_compliance_tasks enable row level security;
 alter table public.paytech_audit_log enable row level security;
 
-create policy "company access" on public.paytech_companies for select to authenticated using(public.paytech_can_access(id));
+create policy "company access" on public.paytech_companies for select to authenticated using(private.paytech_can_access(id));
 create policy "company create" on public.paytech_companies for insert to authenticated with check(owner_id=auth.uid());
-create policy "company update" on public.paytech_companies for update to authenticated using(public.paytech_can_edit(id)) with check(public.paytech_can_edit(id));
+create policy "company update" on public.paytech_companies for update to authenticated using(private.paytech_can_edit(id)) with check(public.paytech_can_edit(id));
 create policy "member read" on public.paytech_members for select to authenticated using(user_id=auth.uid() or public.paytech_can_edit(company_id));
 create policy "member manage" on public.paytech_members for all to authenticated using(exists(select 1 from public.paytech_companies c where c.id=company_id and c.owner_id=auth.uid())) with check(exists(select 1 from public.paytech_companies c where c.id=company_id and c.owner_id=auth.uid()));
 create policy "employee read" on public.paytech_employees for select to authenticated using(public.paytech_can_access(company_id));
