@@ -110,7 +110,19 @@ export default function App() {
     try {
       const duplicate = runs.find(r=>r.company_id===company.id && r.pay_period===month && r.status!=="cancelled");
       if(duplicate) throw new Error("A payroll run already exists for this company and month.");
-      const lines = active.map(e => { const c=calculatePayroll({basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,gross:e.gross,pfExistingMember:e.pf_member,isEsiEligible:true,esiCoverageContinues:e.esi_covered},defaultStatutoryConfig,e.state_code); return { employee_id:e.id,employee_name:e.full_name,employee_code:e.employee_code,gross_pay:c.grossPay,statutory_wages:c.statutoryWages,employee_pf:c.pf.employee,employer_pf:c.pf.employer,employee_esi:c.esi.employee,employer_esi:c.esi.employer,professional_tax:c.professionalTax,total_deductions:c.totalDeductions,net_pay:c.netPay,employer_cost:c.employerCost,calculation:c }; });
+      const periodStart = month + "-01";
+      const periodEnd = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).toISOString().slice(0,10);
+      const {data: attendanceRows,error:attendanceError}=await supabase.from("paytech_attendance_entries").select("employee_id,attendance_code,attendance_date").eq("company_id",company.id).gte("attendance_date",periodStart).lte("attendance_date",periodEnd);
+      if(attendanceError) throw attendanceError;
+      const attendanceByEmployee = new Map<string,{payable:number;unpaid:number}>();
+      for(const row of attendanceRows||[]){
+        const v=attendanceByEmployee.get(row.employee_id)||{payable:0,unpaid:0};
+        if(row.attendance_code==="A"||row.attendance_code==="LOP") v.unpaid+=1;
+        else if(row.attendance_code==="HD") v.payable+=.5;
+        else v.payable+=1;
+        attendanceByEmployee.set(row.employee_id,v);
+      }
+      const lines = active.map(e => { const attendance=attendanceByEmployee.get(e.id); const c=calculatePayroll({basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,gross:e.gross,pfExistingMember:e.pf_member,isEsiEligible:true,esiCoverageContinues:e.esi_covered,...(attendance&&attendance.payable+attendance.unpaid>0?{payableDays:attendance.payable,unpaidDays:attendance.unpaid}:{})},defaultStatutoryConfig,e.state_code); return { employee_id:e.id,employee_name:e.full_name,employee_code:e.employee_code,gross_pay:c.grossPay,statutory_wages:c.statutoryWages,employee_pf:c.pf.employee,employer_pf:c.pf.employer,employee_esi:c.esi.employee,employer_esi:c.esi.employer,professional_tax:c.professionalTax,total_deductions:c.totalDeductions,net_pay:c.netPay,employer_cost:c.employerCost,calculation:{...c,attendance:attendance||null} }; });
       const totals=lines.reduce((a,l)=>({gross:a.gross+l.gross_pay,net:a.net+l.net_pay,cost:a.cost+l.employer_cost}),{gross:0,net:0,cost:0});
       const {data:run,error:runError}=await supabase.from("paytech_payroll_runs").insert({company_id:company.id,pay_period:month,status:"draft",employee_count:lines.length,gross_total:totals.gross,net_total:totals.net,employer_cost_total:totals.cost}).select().single(); if(runError)throw runError;
       const {error:lineError}=await supabase.from("paytech_payroll_items").insert(lines.map(l=>({...l,run_id:run.id}))); if(lineError)throw lineError;
