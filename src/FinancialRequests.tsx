@@ -59,7 +59,7 @@ export default function FinancialRequests({supabase,company,employees}:Props){
     <label>Requested amount (Rs)<input required type="number" min="1" step=".01" value={form.requested_amount} onChange={e=>setForm({...form,requested_amount:e.target.value})}/></label>
     <label>Reason / details<textarea rows={3} value={form.reason} onChange={e=>setForm({...form,reason:e.target.value})} placeholder="Add supporting context or reference details"/></label>
     <button className="primary" disabled={busy||!active.length}><Plus size={15}/> Submit for review</button>
-    <p className="muted">Requests are entered by an authorised company user. This workspace does not transfer funds or verify receipts.</p>
+    <p className="muted">Repayment terms for loans and advances are set by HR during review. This workspace does not transfer funds or verify receipts.</p>
    </form></section>
    <section className="panel"><div className="panel-head"><div><h3>Repayment schedule</h3><p>Installments linked to approved loans and advances</p></div><Wallet size={18}/></div>
     <div className="table-wrap"><table><thead><tr><th>Period</th><th>Employee</th><th>Due</th><th>Status</th></tr></thead><tbody>{repayments.slice(0,12).map(x=><tr key={x.id}><td>{x.pay_period}</td><td>{employees.find(e=>e.id===x.employee_id)?.full_name||"Employee"}</td><td>{money(x.due_amount)}</td><td><span className={"tag "+(x.status==="deducted"?"good":"warn")}>{x.status}</span></td></tr>)}</tbody></table>{!repayments.length&&<div className="empty-inline">No repayment schedules yet.</div>}</div>
