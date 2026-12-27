@@ -60,7 +60,7 @@ export default function App() {
   }
   async function addCompany(e: React.FormEvent) {
     e.preventDefault(); if (!supabase) return; setBusy(true); setError("");
-    try { const { data, error } = await supabase.from("paytech_companies").insert(companyForm).select().single(); if (error) throw error; setCompanies(v=>[...v,data]); setCompany(data); setShowCompany(false); setCompanyForm({name:"",state_code:"GJ",pan:""}); setNotice("Company workspace created."); }
+    try { const { data, error } = await supabase.from("paytech_companies").insert({ ...companyForm, owner_id: session.user.id }).select().single(); if (error) throw error; setCompanies(v=>[...v,data]); setCompany(data); setShowCompany(false); setCompanyForm({name:"",state_code:"GJ",pan:""}); setNotice("Company workspace created."); }
     catch(e:any){setError(e.message)} finally{setBusy(false)}
   }
   async function addEmployee(e: React.FormEvent) {
