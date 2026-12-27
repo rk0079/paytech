@@ -134,7 +134,7 @@ export default function App() {
   }
   async function approveRun(run:any) {
     if(!supabase || !run || run.status!=="draft") return; setBusy(true);setError("");
-    try { const uid=(await supabase.auth.getUser()).data.user?.id;const {data,error}=await supabase.from("paytech_payroll_runs").update({status:"approved",approved_by:uid,approved_at:new Date().toISOString()}).eq("id",run.id).eq("status","draft").select().single();if(error)throw error;if(!data)throw new Error("Payroll status changed; refresh and review again.");await supabase.from("paytech_audit_log").insert({company_id:run.company_id,action:"payroll_approved",entity_type:"payroll_run",entity_id:run.id,details:{pay_period:run.pay_period}});setNotice("Payroll approved. Payment and statutory remittance remain separate actions.");await refresh(session.user.id);setSelectedRun(data);}
+    try { const uid=(await supabase.auth.getUser()).data.user?.id;const {data,error}=await supabase.from("paytech_payroll_runs").update({status:"approved",approved_by:uid,approved_at:new Date().toISOString()}).eq("id",run.id).eq("status","draft").select().single();if(error)throw error;if(!data)throw new Error("Payroll status changed; refresh and review again.");await supabase.from("paytech_audit_log").insert({company_id:run.company_id,action:"payroll_approved",entity_type:"payroll_run",entity_id:run.id,details:{pay_period:run.pay_period}});setNotice("Payroll approved. Payment and statutory remittance remain separate actions.");await refresh(session.user.id);const {data:items}=await supabase.from("paytech_payroll_items").select("*").eq("run_id",run.id);setSelectedRun({...data,items:items||[]});}
     catch(e:any){setError(e.message)}finally{setBusy(false)}
   }
   async function markRunPaid(run:any) {
