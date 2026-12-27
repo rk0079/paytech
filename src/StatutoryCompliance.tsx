@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { BadgeCheck, Building2, Download, FileSpreadsheet, Landmark, Plus, ShieldCheck, UploadCloud } from "lucide-react";
 
 type Company={id:string;name:string;state_code:string};
-type Employee={id:string;company_id:string;employee_code:string;full_name:string;state_code:string;gross:number;basic:number;da:number;hra:number;special_allowance:number;pf_member:boolean;esi_covered:boolean;uan?:string|null;esic_ip_number?:string|null;active:boolean;establishment_id?:string|null};
+type Employee={id:string;company_id:string;employee_code:string;full_name:string;state_code:string;gross:number;basic:number;da:number;hra:number;special_allowance:number;pf_member:boolean;esi_covered:boolean;uan?:string|null;esic_ip_number?:string|null;active:boolean;establishment_id?:string|null;pf_exempted?:boolean;esi_exempted?:boolean};
 type Run={id:string;company_id:string;pay_period:string;status:string;employee_count:number;gross_total:number};
 type Establishment={id:string;company_id:string;establishment_name:string;state_code:string;epfo_establishment_code:string|null;esic_employer_code:string|null;is_epf_covered:boolean;is_esi_covered:boolean};
 type Issue={employee:string;code:string;message:string;severity:"red"|"yellow"};
@@ -60,9 +60,9 @@ export default function StatutoryCompliance({supabase,company,employees,runs,onE
   if(problems.length){setIssues(problems);setMessage("Export blocked. Resolve missing inputs and validation errors.");return;}
   const filename=scheme+"_"+month+(scheme==="EPFO"?"_ECR_II_REVIEW.txt":"_MC_REVIEW.csv");
   const {error:fe}=await supabase.from("paytech_statutory_filings").insert({company_id:company.id,establishment_id:selected,scheme,filing_type:scheme+"_REVIEW_EXPORT",payroll_run_id:activeRun.id,status:"ready_for_export",file_format:scheme==="EPFO"?"txt":"csv",file_name:filename,generated_at:new Date().toISOString(),notes:"Internal preparation only. Verify against current employer portal template and member records. Not a government filing, challan or payment receipt."});if(fe)throw fe;
-  const body=scheme==="EPFO"?rows.map(r=>r.join("#~#")).join("\r\n")+"\r\n":[["IP Number","IP Name","No of days for which wages paid/payable","Total monthly wages","Reason code for zero working days","Last working day"],...rows].map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
+  const body=scheme==="EPFO"?rows.map(r=>r.join("#~#")).join("\r\n")+"\r\n":[["IP Number","IP Name","No of days for which wages paid/payable","Total monthly wages","Reason code for zero working days","Last working day"],...rows].map((v:any)=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
   const url=URL.createObjectURL(new Blob([body],{type:scheme==="EPFO"?"text/plain;charset=utf-8":"text/csv;charset=utf-8"})),a=document.createElement("a");a.href=url;a.download=filename;a.click();URL.revokeObjectURL(url);
-  setTotals({employees:rows.length,wages:rows.reduce((a,r)=>a+Number(r[scheme==="EPFO"?3:3]||0),0)});setMessage("Review export generated. PayTech has not created a government challan or TRRN.");
+  setTotals({employees:rows.length,wages:rows.reduce((a:number,r:any[])=>a+Number(r[3]||0),0)});setMessage("Review export generated. PayTech has not created a government challan or TRRN.");
  }catch(e:any){setError(e.message)}finally{setBusy(false)}
  }
  if(!company)return <section className="panel"><h3>Select a company</h3><p>Create or select a company before setting up statutory compliance.</p></section>;
