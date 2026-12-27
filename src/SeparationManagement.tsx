@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useState} from "react";
-import {Check,Clock3,FileCheck,Gift,RefreshCw,ShieldCheck,UserRoundX,Wallet,X} from "lucide-react";
-type Props={supabase:any;company:any;employees:any[]};
+import {Check,FileCheck,Gift,RefreshCw,ShieldCheck,UserRoundX} from "lucide-react";
+type Props={supabase:any;company:any;employees:any[];onChanged?:()=>void};
 const money=(n:number)=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:0}).format(n||0);
 const today=()=>new Date().toISOString().slice(0,10);
 const num=(v:any)=>Math.max(0,Number(v||0));
@@ -13,8 +13,8 @@ const yearsAge=(start:string,end:string)=>{
  const days=Math.floor((Date.UTC(ey,em-1,ed)-Date.UTC(sy,sm-1,sd))/86400000)+1;
  return {days,years:y+(m>6||(m===6&&d>0)?1:0),calendarYears:y,months:m,extraDays:d};
 };
-const bonusAmount=(base:number,rate:number)=>Math.max(100,Math.round(base*rate/100*100)/100);
-export default function SeparationManagement({supabase,company,employees}:Props){
+const bonusAmount=(base:number,rate:number)=>base>0?Math.max(100,Math.round(base*rate/100*100)/100):0;
+export default function SeparationManagement({supabase,company,employees,onChanged}:Props){
  const [tab,setTab]=useState<"bonus"|"exit">("bonus");
  const [awards,setAwards]=useState<any[]>([]),[cases,setCases]=useState<any[]>([]),[settlements,setSettlements]=useState<any[]>([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -22,7 +22,6 @@ export default function SeparationManagement({supabase,company,employees}:Props)
  const [bonus,setBonus]=useState<any>({employee_id:"",accounting_year:"2026-27",eligible_work_days:260,monthly_wages_for_eligibility:"",eligibility_wage_ceiling:"",eligibility_ceiling_source:"",calculation_wage_ceiling:"",minimum_wage_monthly:"",bonus_wage_base:"",bonus_rate:"8.33",allocable_surplus_reference:""});
  const [exit,setExit]=useState<any>({employee_id:"",separation_type:"resignation",initiated_on:today(),last_working_day:today(),reason:"",is_direct_fixed_term_employee:false,is_death_or_disablement:false,continuous_service_verified:false,continuous_service_notes:""});
  const [settle,setSettle]=useState<any>({salary_due:"0",leave_encashment:"0",bonus_due:"0",gratuity_monthly_wages:"",gratuity_cap:"",other_earnings:"0",notice_recovery:"0",loan_recovery:"0",advance_recovery:"0",tds_deduction:"0",other_deductions:"0"});
- const [paymentRefs,setPaymentRefs]=useState<Record<string,string>>({});
  async function load(){
   if(!company)return;
   const [a,c,s]=await Promise.all([
@@ -97,7 +96,7 @@ export default function SeparationManagement({supabase,company,employees}:Props)
   if(!window.confirm("Confirm that this final settlement has actually been paid outside PayTech? This only records payment; it does not transfer funds."))return;
   const reference=window.prompt("Enter payment reference (optional) after confirming disbursement.");if(reference===null)return;
   setBusy(true);setError("");setNotice("");
-  try{const {error}=await supabase.rpc("paytech_mark_final_settlement_paid",{p_settlement_id:id,p_payment_reference:reference});if(error)throw error;setNotice("Final settlement marked paid and employee marked separated. No bank transfer was initiated.");await load()}catch(e:any){setError(e.message)}finally{setBusy(false)}
+  try{const {error}=await supabase.rpc("paytech_mark_final_settlement_paid",{p_settlement_id:id,p_payment_reference:reference});if(error)throw error;setNotice("Final settlement marked paid and employee marked inactive. No bank transfer was initiated.");await load();onChanged?.()}catch(e:any){setError(e.message)}finally{setBusy(false)}
  }
  const awardPending=awards.filter(x=>x.status==="draft").length;
  const settlementPending=settlements.filter(x=>x.status==="draft").length;
