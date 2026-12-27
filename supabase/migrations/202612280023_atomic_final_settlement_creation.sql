@@ -13,7 +13,7 @@ begin
    if v.eligible_work_days<30 then raise exception 'Bonus eligibility requires at least 30 days worked in the accounting year'; end if;
    if v.monthly_wages_for_eligibility>v.eligibility_wage_ceiling then raise exception 'Employee exceeds the configured bonus eligibility wage ceiling'; end if;
    if v.bonus_wage_base<=0 then raise exception 'Bonus wage base must be greater than zero'; end if;
-   if v.bonus_rate>8.33 and nullif(trim(v.allocable_surplus_reference),'') is null then raise exception 'A finance/allocable-surplus approval reference is required when bonus exceeds the minimum 8.33% rate'; end if;
+   if v.bonus_rate>8.33 and nullif(trim(v.allocable_surplus_reference),'') is null then raise exception 'A finance/allocable-surplus approval reference is required when bonus exceeds the minimum 8.33 percent rate'; end if;
    if v.bonus_amount<>greatest(100::numeric,round(v.bonus_wage_base*v.bonus_rate/100,2)) then raise exception 'Bonus amount does not match the saved wage base and rate'; end if;
  end if;
  update public.paytech_employee_bonus_awards set status=p_status,reviewed_by=auth.uid(),reviewed_at=now(),review_note=p_review_note,updated_at=now()
