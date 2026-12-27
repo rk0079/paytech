@@ -172,11 +172,11 @@ grant select,insert,update,delete on public.paytech_compliance_tasks to authenti
 grant select,insert on public.paytech_audit_log to authenticated;
 
 -- Seed only dated starter references. Unverified entries remain visibly non-certified.
-insert into public.paytech_statutory_rules(jurisdiction,rule_code,rule_name,effective_from,source_url,source_published_at,parameters,verification_status)
+insert into public.paytech_statutory_rules(jurisdiction,state_code,rule_code,rule_name,effective_from,source_url,source_published_at,parameters,verification_status)
 values
-('central','LABOUR_CODES_COMMENCEMENT','Four Labour Codes commencement',date '2025-11-21','https://www.pib.gov.in/PressReleasePage.aspx?PRID=2223852',date '2026-02-05','{"commencement_date":"2025-11-21"}','verified'),
-('central','EPF_WAGE_CEILING','EPF mandatory coverage wage ceiling',date '2026-09-17','https://www.pib.gov.in/PressReleasePage.aspx?PRID=2311548',date '2026-09-17','{"wage_ceiling":25000,"employee_rate":0.12,"employer_rate":0.12,"note":"Verify operative EPFO notification and EPS ceiling separately before filing."}','needs_review'),
-('central','ESI_CONTRIBUTION','ESI contribution rates and coverage ceiling',date '2019-07-01','https://www.esic.gov.in/',date '2025-04-04','{"employee_rate":0.0075,"employer_rate":0.0325,"wage_ceiling":21000,"disabled_person_wage_ceiling":25000,"employee_share_daily_average_exemption":176}','needs_review'),
+('central',null,'LABOUR_CODES_COMMENCEMENT','Four Labour Codes commencement',date '2025-11-21','https://www.pib.gov.in/PressReleasePage.aspx?PRID=2223852',date '2026-02-05','{"commencement_date":"2025-11-21"}','verified'),
+('central',null,'EPF_WAGE_CEILING','EPF mandatory coverage wage ceiling',date '2026-09-17','https://www.pib.gov.in/PressReleasePage.aspx?PRID=2311548',date '2026-09-17','{"wage_ceiling":25000,"employee_rate":0.12,"employer_rate":0.12,"note":"Verify operative EPFO notification and EPS ceiling separately before filing."}','needs_review'),
+('central',null,'ESI_CONTRIBUTION','ESI contribution rates and coverage ceiling',date '2019-07-01','https://www.esic.gov.in/',date '2025-04-04','{"employee_rate":0.0075,"employer_rate":0.0325,"wage_ceiling":21000,"disabled_person_wage_ceiling":25000,"employee_share_daily_average_exemption":176}','needs_review'),
 ('state','GJ','GUJARAT_PT_SALARY','Gujarat professional tax for salary earners',date '2022-04-01','https://commercialtax.gujarat.gov.in/vatwebsite/download/schedule/Rate_of_Profession_Tax.pdf',date '2022-04-01','{"monthly_salary_threshold":12000,"monthly_tax_above_threshold":200}','verified'),
 ('state','GJ','GUJARAT_LWF','Gujarat Labour Welfare Fund contribution',date '2026-09-29','https://glwb.gujarat.gov.in/','2026-09-29','{"employee":6,"employer":12,"frequency":"half-yearly","verification_note":"Check operative Gazette, employee category exclusions and due dates before applying."}','needs_review')
 on conflict do nothing;
