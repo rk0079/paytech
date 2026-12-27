@@ -17,7 +17,8 @@ export default function StatutoryCompliance({supabase,company,employees,runs,onE
  const [busy,setBusy]=useState(false); const [message,setMessage]=useState(""); const [error,setError]=useState("");
  const [issues,setIssues]=useState<Issue[]>([]); const [totals,setTotals]=useState<any>(null);
  const [history,setHistory]=useState<any[]>([]);
- const companyEmployees=useMemo(()=>employees.filter(e=>e.company_id===company?.id && e.active),[employees,company]);\n const staff=useMemo(()=>companyEmployees.filter(e=>!selected || e.establishment_id===selected),[companyEmployees,selected]);
+ const companyEmployees=useMemo(()=>employees.filter(e=>e.company_id===company?.id && e.active),[employees,company]);
+ const staff=useMemo(()=>companyEmployees.filter(e=>!selected || e.establishment_id===selected),[companyEmployees,selected]);
  const finalized=runs.filter(r=>r.company_id===company?.id && r.pay_period===month && ["approved","paid"].includes(r.status));
  async function load(){if(!company)return;const [a,b]=await Promise.all([supabase.from("paytech_establishments").select("*").eq("company_id",company.id).order("establishment_name"),supabase.from("paytech_statutory_challans").select("*").eq("company_id",company.id).order("created_at",{ascending:false}).limit(20)]);if(a.error)throw a.error;if(b.error)throw b.error;setEstablishments(a.data||[]);setHistory(b.data||[]);if(!selected&&a.data?.[0])setSelected(a.data[0].id);}
  useEffect(()=>{load().catch(e=>setError(e.message));},[company?.id]);
