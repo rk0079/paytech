@@ -112,8 +112,10 @@ export default function App() {
       if(duplicate) throw new Error("A payroll run already exists for this company and month.");
       const periodStart = month + "-01";
       const periodEnd = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).toISOString().slice(0,10);
-      const {data: attendanceRows,error:attendanceError}=await supabase.from("paytech_attendance_entries").select("employee_id,attendance_code,attendance_date").eq("company_id",company.id).gte("attendance_date",periodStart).lte("attendance_date",periodEnd);
-      if(attendanceError) throw attendanceError;
+      const {data: attendancePeriods,error:periodError}=await supabase.from("paytech_attendance_periods").select("id").eq("company_id",company.id).eq("period_month",periodStart).in("status",["approved","locked"]);
+      if(periodError) throw periodError;
+      let attendanceRows:any[]=[];
+      if(attendancePeriods?.length){const {data,error}=await supabase.from("paytech_attendance_entries").select("employee_id,attendance_code,attendance_date").eq("company_id",company.id).in("period_id",attendancePeriods.map((p:any)=>p.id)).gte("attendance_date",periodStart).lte("attendance_date",periodEnd);if(error)throw error;attendanceRows=data||[];}
       const attendanceByEmployee = new Map<string,{payable:number;unpaid:number}>();
       for(const row of attendanceRows||[]){
         const v=attendanceByEmployee.get(row.employee_id)||{payable:0,unpaid:0};
