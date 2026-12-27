@@ -32,10 +32,11 @@ export default function App() {
     const [co, em, pr, ru] = await Promise.all([
       supabase.from("paytech_companies").select("*").order("created_at"),
       supabase.from("paytech_employees").select("*").order("full_name"),
-      supabase.from("paytech_payroll_runs").select("*").order("created_at", { ascending: false })
+      supabase.from("paytech_payroll_runs").select("*").order("created_at", { ascending: false }),
+      supabase.from("paytech_statutory_rules").select("*").order("effective_from", { ascending: false })
     ]);
-    if (co.error) throw co.error; if (em.error) throw em.error; if (pr.error) throw pr.error;
-    setCompanies(co.data || []); setEmployees(em.data || []); setRuns(pr.data || []);
+    if (co.error) throw co.error; if (em.error) throw em.error; if (pr.error) throw pr.error; if (ru.error) throw ru.error;
+    setCompanies(co.data || []); setEmployees(em.data || []); setRuns(pr.data || []); setRules(ru.data || []);
     const current = (co.data || []).find(x => x.id === company?.id) || (co.data || [])[0] || null; setCompany(current);
   };
   useEffect(() => {
