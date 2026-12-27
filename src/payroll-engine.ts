@@ -2,7 +2,7 @@ export type SalaryInput = {
   basic: number; da?: number; retainingAllowance?: number; hra?: number;
   specialAllowance?: number; otherAllowances?: number; gross: number;
   unpaidDays?: number; payableDays?: number; isEsiEligible?: boolean;
-  isDisabled?: boolean; pfOptIn?: boolean; pfExistingMember?: boolean;
+  isDisabled?: boolean; pfOptIn?: boolean; pfExistingMember?: boolean; esiCoverageContinues?: boolean;
   pfWageCeiling?: number; esiWageCeiling?: number; esiDailyExemption?: number;
 };
 export type StatutoryConfig = {
@@ -41,7 +41,7 @@ export function calculatePayroll(i: SalaryInput, cfg: StatutoryConfig = defaultS
   const eps = pfEligible ? round(epsBase * cfg.epsRate) : 0;
   const epfEmployerShare = Math.max(0, employerPf - eps);
   const esiCeiling = i.isDisabled ? cfg.esiDisabledWageCeiling : cfg.esiWageCeiling;
-  const esiEligible = i.isEsiEligible !== false && grossPay <= n(i.esiWageCeiling ?? esiCeiling);
+  const esiEligible = i.esiCoverageContinues === true || (i.isEsiEligible !== false && grossPay <= n(i.esiWageCeiling ?? esiCeiling));
   const esiDailyAverage = grossPay / Math.max(1, n(i.payableDays) || 30);
   const esiEmployee = esiEligible && esiDailyAverage > cfg.esiDailyExemption ? Math.ceil(grossPay * cfg.esiEmployeeRate) : 0;
   const esiEmployer = esiEligible ? Math.ceil(grossPay * cfg.esiEmployerRate) : 0;
