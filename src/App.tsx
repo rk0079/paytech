@@ -127,9 +127,8 @@ export default function App() {
       }
       const lines = active.map(e => { const attendance=attendanceByEmployee.get(e.id); const c=calculatePayroll({basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,gross:e.gross,pfExistingMember:e.pf_member,isEsiEligible:true,esiCoverageContinues:e.esi_covered,...(attendance&&attendance.payable+attendance.unpaid>0?{payableDays:attendance.payable,unpaidDays:attendance.unpaid}:{})},defaultStatutoryConfig,e.state_code); return { employee_id:e.id,employee_name:e.full_name,employee_code:e.employee_code,gross_pay:c.grossPay,statutory_wages:c.statutoryWages,employee_pf:c.pf.employee,employer_pf:c.pf.employer,employee_esi:c.esi.employee,employer_esi:c.esi.employer,professional_tax:c.professionalTax,total_deductions:c.totalDeductions,net_pay:c.netPay,employer_cost:c.employerCost,calculation:{...c,attendance:attendance||null} }; });
       const totals=lines.reduce((a,l)=>({gross:a.gross+l.gross_pay,net:a.net+l.net_pay,cost:a.cost+l.employer_cost}),{gross:0,net:0,cost:0});
-      const {data:run,error:runError}=await supabase.from("paytech_payroll_runs").insert({company_id:company.id,pay_period:month,status:"draft",employee_count:lines.length,gross_total:totals.gross,net_total:totals.net,employer_cost_total:totals.cost}).select().single(); if(runError)throw runError;
-      const {error:lineError}=await supabase.from("paytech_payroll_items").insert(lines.map(l=>({...l,run_id:run.id}))); if(lineError)throw lineError;
-      setRuns(v=>[run,...v]); setSelectedRun(run); setNotice("Draft payroll generated. Review statutory values before approval."); await refresh(session.user.id);
+      const {data:run,error:runError}=await supabase.rpc("paytech_create_payroll_run",{p_company_id:company.id,p_pay_period:month,p_items:lines,p_gross_total:totals.gross,p_net_total:totals.net,p_employer_cost_total:totals.cost}); if(runError)throw runError;
+      setRuns(v=>[run,...v]);const {data:items,error:itemError}=await supabase.from("paytech_payroll_items").select("*").eq("run_id",run.id);if(itemError)throw itemError;setSelectedRun({...run,items:items||[]});setNotice("Draft payroll generated atomically. Review values before approval."); await refresh(session.user.id);
     } catch(e:any){setError(e.message)} finally{setBusy(false)}
   }
   async function approveRun(run:any) {
