@@ -4,7 +4,6 @@ import { Activity, ArrowDownToLine, ArrowLeft, ArrowRight, BadgeIndianRupee, Ban
 import { calculatePayroll, defaultStatutoryConfig } from "./payroll-engine";
 import StatutoryCompliance from "./StatutoryCompliance";
 import OrganizationManagement from "./OrganizationManagement";
-import OrganizationManagement from "./OrganizationManagement";
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
