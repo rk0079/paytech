@@ -47,7 +47,8 @@ export default function App() {
   }, []);
   useEffect(() => { if (company) localStorage.setItem("paytech-company", company.id); }, [company]);
   const staff = useMemo(() => employees.filter(e => e.company_id === company?.id), [employees, company]);
-  const active = staff.filter(e => e.active);\n  const unresolvedRules = rules.filter(r => r.verification_status !== "verified" && (r.jurisdiction === "central" || r.state_code === company?.state_code));
+  const active = staff.filter(e => e.active);
+  const unresolvedRules = rules.filter(r => r.verification_status !== "verified" && (r.jurisdiction === "central" || r.state_code === company?.state_code));
   const filtered = staff.filter(e => (e.full_name+" "+e.employee_code+" "+e.designation).toLowerCase().includes(search.toLowerCase()));
   const latest = runs.find(r => r.company_id === company?.id);
   const fmt = (v: number) => money(v);
