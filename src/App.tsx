@@ -59,9 +59,42 @@ export default function App() {
     catch (e:any) { setError(e.message); } finally { setBusy(false); }
   }
   async function addCompany(e: React.FormEvent) {
-    e.preventDefault(); if (!supabase) return; setBusy(true); setError("");
-    try { const { data, error } = await supabase.from("paytech_companies").insert({ ...companyForm, owner_id: session.user.id }).select().single(); if (error) throw error; setCompanies(v=>[...v,data]); setCompany(data); setShowCompany(false); setCompanyForm({name:"",state_code:"GJ",pan:""}); setNotice("Company workspace created."); }
-    catch(e:any){setError(e.message)} finally{setBusy(false)}
+    e.preventDefault();
+    if (!supabase) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError) throw authError;
+      const user = authData.user;
+      if (!user?.id) throw new Error("Your login session is not valid. Please sign out and sign in again.");
+
+      const payload = {
+        name: companyForm.name.trim(),
+        state_code: companyForm.state_code,
+        pan: companyForm.pan.trim() || null,
+        owner_id: user.id,
+      };
+
+      // Separate INSERT from SELECT to isolate which RLS policy rejects the request.
+      const { error: insertError } = await supabase.from("paytech_companies").insert(payload);
+      if (insertError) throw new Error("Company INSERT rejected for authenticated user " + user.id + ": " + insertError.message);
+
+      const { data: rows, error: readError } = await supabase
+        .from("paytech_companies").select("*").eq("owner_id", user.id)
+        .order("created_at", { ascending: false });
+      if (readError) throw new Error("Company was inserted, but SELECT failed: " + readError.message);
+      const created = rows?.[0];
+      if (!created) throw new Error("INSERT succeeded, but the company is not visible under the current SELECT policy.");
+      setCompanies(rows || []);
+      setCompany(created);
+      setShowCompany(false);
+      setCompanyForm({ name: "", state_code: "GJ", pan: "" });
+      setNotice("Company workspace created.");
+    } catch (e: any) {
+      setError(e.message || "Unable to create company.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function addEmployee(e: React.FormEvent) {
     e.preventDefault(); if (!supabase || !company) return; setBusy(true); setError("");
