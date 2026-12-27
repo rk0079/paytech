@@ -126,7 +126,7 @@ export default function App() {
         else v.payable+=1;
         attendanceByEmployee.set(row.employee_id,v);
       }
-      const lines = active.map(e => { const attendance=attendanceByEmployee.get(e.id); const c=calculatePayroll({basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,gross:e.gross,pfExistingMember:e.pf_member,isEsiEligible:true,esiCoverageContinues:e.esi_covered,...(attendance&&attendance.payable+attendance.unpaid>0?{payableDays:attendance.payable,unpaidDays:attendance.unpaid}:{})},defaultStatutoryConfig,e.state_code); return { employee_id:e.id,employee_name:e.full_name,employee_code:e.employee_code,gross_pay:c.grossPay,statutory_wages:c.statutoryWages,employee_pf:c.pf.employee,employer_pf:c.pf.employer,employee_esi:c.esi.employee,employer_esi:c.esi.employer,professional_tax:c.professionalTax,total_deductions:c.totalDeductions,net_pay:c.netPay,employer_cost:c.employerCost,calculation:{...c,attendance:attendance||null} }; });
+      const lines = active.map(e => { const attendance=attendanceByEmployee.get(e.id); const c=calculatePayroll({basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,gross:e.gross,pfExistingMember:e.pf_member,isEsiEligible:true,esiCoverageContinues:e.esi_covered,...(attendance&&attendance.payable+attendance.unpaid>0?{payableDays:attendance.payable,unpaidDays:attendance.unpaid}:{})},defaultStatutoryConfig,e.state_code); return { employee_id:e.id,employee_name:e.full_name,employee_code:e.employee_code,gross_pay:c.grossPay,statutory_wages:c.statutoryWages,employee_pf:c.pf.employee,employer_pf:c.pf.employer,employee_esi:c.esi.employee,employer_esi:c.esi.employer,professional_tax:c.professionalTax,total_deductions:c.totalDeductions,net_pay:c.netPay,employer_cost:c.employerCost,calculation:{...c,attendance:attendance||null,earnings:{basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance}} }; });
       const totals=lines.reduce((a,l)=>({gross:a.gross+l.gross_pay,net:a.net+l.net_pay,cost:a.cost+l.employer_cost}),{gross:0,net:0,cost:0});
       const {data:run,error:runError}=await supabase.rpc("paytech_create_payroll_run",{p_company_id:company.id,p_pay_period:month,p_items:lines,p_gross_total:totals.gross,p_net_total:totals.net,p_employer_cost_total:totals.cost}); if(runError)throw runError;
       setRuns(v=>[run,...v]);const {data:items,error:itemError}=await supabase.from("paytech_payroll_items").select("*").eq("run_id",run.id);if(itemError)throw itemError;setSelectedRun({...run,items:items||[]});setNotice("Draft payroll generated atomically. Review values before approval."); await refresh(session.user.id);
@@ -145,9 +145,9 @@ export default function App() {
     catch(e:any){setError(e.message)}finally{setBusy(false)}
   }
   function printPayslip(run:any,item:any) {
-    const employee=staff.find(e=>e.id===item.employee_id);
+    const earnings=item.calculation?.earnings||{};
     const esc=(v:any)=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-    const rows=[["Basic",employee?.basic||0],["DA",employee?.da||0],["HRA",employee?.hra||0],["Special allowance",employee?.special_allowance||0]];
+    const rows=[["Basic",earnings.basic||0],["DA",earnings.da||0],["HRA",earnings.hra||0],["Special allowance",earnings.specialAllowance||0]];
     const earnings=rows.map(([n,v])=>"<tr><td>"+esc(n)+"</td><td class='num'>"+money(Number(v))+"</td></tr>").join("");
     const deductions=[["Employee PF",item.employee_pf],["Employee ESI",item.employee_esi],["Professional tax",item.professional_tax]].map(([n,v])=>"<tr><td>"+esc(n)+"</td><td class='num'>"+money(Number(v))+"</td></tr>").join("");
     const w=window.open("","_blank","width=850,height=900");if(!w){setError("Allow pop-ups to print payslips.");return}
