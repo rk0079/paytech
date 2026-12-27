@@ -1,0 +1,1 @@
+alter table public.paytech_tax_declarations add column if not exists current_employer_tds numeric(14,2) not null default 0 check(current_employer_tds>=0);
