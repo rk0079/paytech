@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { Activity, ArrowDownToLine, ArrowLeft, ArrowRight, BadgeIndianRupee, Banknote, Bell, Building2, CalendarDays, Check, ChevronDown, CircleHelp, ClipboardCheck, FileText, Fingerprint, Gauge, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, Users, Wallet, X } from "lucide-react";
+import { Calculator, Activity, ArrowDownToLine, ArrowLeft, ArrowRight, BadgeIndianRupee, Banknote, Bell, Building2, CalendarDays, Check, ChevronDown, CircleHelp, ClipboardCheck, FileText, Fingerprint, Gauge, LayoutDashboard, LogOut, Menu, Plus, Search, Settings, ShieldCheck, Users, Wallet, X } from "lucide-react";
 import { calculatePayroll, defaultStatutoryConfig } from "./payroll-engine";
 import StatutoryCompliance from "./StatutoryCompliance";
 import OrganizationManagement from "./OrganizationManagement";
