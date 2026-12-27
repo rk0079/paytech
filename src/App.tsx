@@ -119,23 +119,36 @@ export default function App() {
       const periodEnd = new Date(Number(month.slice(0,4)), Number(month.slice(5,7)), 0).toISOString().slice(0,10);
       const {data: attendancePeriods,error:periodError}=await supabase.from("paytech_attendance_periods").select("id").eq("company_id",company.id).eq("period_month",periodStart).in("status",["approved","locked"]);
       if(periodError) throw periodError;
-      let attendanceRows:any[]=[];
-      if(attendancePeriods?.length){const {data,error}=await supabase.from("paytech_attendance_entries").select("employee_id,attendance_code,attendance_date").eq("company_id",company.id).in("period_id",attendancePeriods.map((p:any)=>p.id)).gte("attendance_date",periodStart).lte("attendance_date",periodEnd);if(error)throw error;attendanceRows=data||[];}
-      const attendanceByEmployee = new Map<string,{payable:number;unpaid:number}>();
+      if(!attendancePeriods?.length) throw new Error("Payroll blocked: create and approve the attendance period for "+month+" before generating payroll.");
+      const {data:attendanceRows,error:attendanceError}=await supabase.from("paytech_attendance_entries").select("employee_id,attendance_code,attendance_date").eq("company_id",company.id).in("period_id",attendancePeriods.map((p:any)=>p.id)).gte("attendance_date",periodStart).lte("attendance_date",periodEnd);
+      if(attendanceError)throw attendanceError;
+      const attendanceByEmployee = new Map<string,{payable:number;unpaid:number;dates:Set<string>}>();
       for(const row of attendanceRows||[]){
-        const v=attendanceByEmployee.get(row.employee_id)||{payable:0,unpaid:0};
+        const v=attendanceByEmployee.get(row.employee_id)||{payable:0,unpaid:0,dates:new Set<string>()};
+        if(v.dates.has(row.attendance_date))throw new Error("Duplicate attendance entry for "+row.employee_id+" on "+row.attendance_date+". Correct the attendance register before payroll.");
+        v.dates.add(row.attendance_date);
         if(row.attendance_code==="A"||row.attendance_code==="LOP") v.unpaid+=1;
         else if(row.attendance_code==="HD") v.payable+=.5;
         else v.payable+=1;
         attendanceByEmployee.set(row.employee_id,v);
       }
+      const incomplete:string[]=[];
+      for(const e of active){
+        const joined=e.date_of_joining||periodStart;
+        if(joined>periodEnd)continue;
+        const first=joined>periodStart?joined:periodStart;
+        const expected=Math.floor((new Date(periodEnd+"T00:00:00").getTime()-new Date(first+"T00:00:00").getTime())/86400000)+1;
+        const actual=attendanceByEmployee.get(e.id)?.dates.size||0;
+        if(actual!==expected)incomplete.push(e.full_name+" ("+actual+"/"+expected+" days)");
+      }
+      if(incomplete.length)throw new Error("Payroll blocked: attendance is incomplete for "+incomplete.slice(0,8).join(", ")+(incomplete.length>8?" and "+(incomplete.length-8)+" more":"")+". Complete each employee's daily register, including weekly offs and holidays, then approve the month.");
       const taxYear = Number(month.slice(5,7)) >= 4 ? month.slice(0,4)+"-"+String(Number(month.slice(0,4))+1).slice(-2) : String(Number(month.slice(0,4))-1)+"-"+month.slice(0,4).slice(-2);
       const {data:taxDeclarations,error:taxError}=await supabase.from("paytech_tax_declarations").select("employee_id,approved_monthly_tds,tax_review_status").eq("company_id",company.id).eq("tax_year",taxYear).in("employee_id",active.map(e=>e.id));
       if(taxError)throw taxError;
       const taxByEmployee=new Map((taxDeclarations||[]).map((d:any)=>[d.employee_id,d]));
-      const lines = active.map(e => { const attendance=attendanceByEmployee.get(e.id); const tax:any=taxByEmployee.get(e.id); const incomeTax=tax?.tax_review_status==="reviewed"?Number(tax.approved_monthly_tds||0):0; const c=calculatePayroll({basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,gross:e.gross,pfExistingMember:e.pf_member,isEsiEligible:true,esiCoverageContinues:e.esi_covered,...(attendance&&attendance.payable+attendance.unpaid>0?{payableDays:attendance.payable,unpaidDays:attendance.unpaid}:{})},defaultStatutoryConfig,e.state_code); return { employee_id:e.id,employee_name:e.full_name,employee_code:e.employee_code,gross_pay:c.grossPay,statutory_wages:c.statutoryWages,employee_pf:c.pf.employee,employer_pf:c.pf.employer,employee_esi:c.esi.employee,employer_esi:c.esi.employer,professional_tax:c.professionalTax,income_tax_deduction:incomeTax,total_deductions:c.totalDeductions+incomeTax,net_pay:Math.max(0,c.netPay-incomeTax),employer_cost:c.employerCost,calculation:{...c,incomeTaxDeduction:incomeTax,attendance:attendance||null,earnings:{basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,otherAllowances:Number(e.gross)-Number(e.basic)-Number(e.da)-Number(e.hra)-Number(e.special_allowance)}} }; });
-      const totals=lines.reduce((a,l)=>({gross:a.gross+l.gross_pay,net:a.net+l.net_pay,cost:a.cost+l.employer_cost}),{gross:0,net:0,cost:0});
-      const {data:run,error:runError}=await supabase.rpc("paytech_create_payroll_run",{p_company_id:company.id,p_pay_period:month,p_items:lines,p_gross_total:totals.gross,p_net_total:totals.net,p_employer_cost_total:totals.cost}); if(runError)throw runError;
+      const lines = active.map(e => { const attendance=attendanceByEmployee.get(e.id); if(!attendance) return null; const tax:any=taxByEmployee.get(e.id); const incomeTax=tax?.tax_review_status==="reviewed"?Number(tax.approved_monthly_tds||0):0; const c=calculatePayroll({basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,gross:e.gross,pfExistingMember:e.pf_member,isEsiEligible:true,esiCoverageContinues:e.esi_covered,...(attendance&&attendance.payable+attendance.unpaid>0?{payableDays:attendance.payable,unpaidDays:attendance.unpaid}:{})},defaultStatutoryConfig,e.state_code); return { employee_id:e.id,employee_name:e.full_name,employee_code:e.employee_code,gross_pay:c.grossPay,statutory_wages:c.statutoryWages,employee_pf:c.pf.employee,employer_pf:c.pf.employer,employee_esi:c.esi.employee,employer_esi:c.esi.employer,professional_tax:c.professionalTax,income_tax_deduction:incomeTax,total_deductions:c.totalDeductions+incomeTax,net_pay:Math.max(0,c.netPay-incomeTax),employer_cost:c.employerCost,calculation:{...c,incomeTaxDeduction:incomeTax,attendance:attendance||null,earnings:{basic:e.basic,da:e.da,hra:e.hra,specialAllowance:e.special_allowance,otherAllowances:Number(e.gross)-Number(e.basic)-Number(e.da)-Number(e.hra)-Number(e.special_allowance)}} }; });
+      const payrollLines=lines.filter(Boolean); if(!payrollLines.length)throw new Error("No employees are eligible for this payroll period.");\n      const totals=payrollLines.reduce((a,l)=>({gross:a.gross+l.gross_pay,net:a.net+l.net_pay,cost:a.cost+l.employer_cost}),{gross:0,net:0,cost:0});
+      const {data:run,error:runError}=await supabase.rpc("paytech_create_payroll_run",{p_company_id:company.id,p_pay_period:month,p_items:payrollLines,p_gross_total:totals.gross,p_net_total:totals.net,p_employer_cost_total:totals.cost}); if(runError)throw runError;
       setRuns(v=>[run,...v]);const {data:items,error:itemError}=await supabase.from("paytech_payroll_items").select("*").eq("run_id",run.id);if(itemError)throw itemError;setSelectedRun({...run,items:items||[]});setNotice("Draft payroll generated atomically. Review values before approval."); await refresh(session.user.id);
     } catch(e:any){setError(e.message)} finally{setBusy(false)}
   }
