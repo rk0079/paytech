@@ -1,0 +1,14 @@
+alter function public.paytech_create_payroll_run(uuid,text,jsonb,numeric,numeric,numeric) security invoker;
+alter function public.paytech_review_leave_request(uuid,text,text) security invoker;
+alter function public.paytech_guard_payroll_run() security invoker;
+alter function public.paytech_guard_payroll_item() security invoker;
+alter function public.paytech_guard_attendance_period() security invoker;
+alter function public.paytech_guard_attendance_entry() security invoker;
+revoke all on function public.paytech_guard_payroll_run() from public,anon,authenticated;
+revoke all on function public.paytech_guard_payroll_item() from public,anon,authenticated;
+revoke all on function public.paytech_guard_attendance_period() from public,anon,authenticated;
+revoke all on function public.paytech_guard_attendance_entry() from public,anon,authenticated;
+revoke all on function public.paytech_create_payroll_run(uuid,text,jsonb,numeric,numeric,numeric) from public,anon;
+grant execute on function public.paytech_create_payroll_run(uuid,text,jsonb,numeric,numeric,numeric) to authenticated;
+revoke all on function public.paytech_review_leave_request(uuid,text,text) from public,anon;
+grant execute on function public.paytech_review_leave_request(uuid,text,text) to authenticated;
