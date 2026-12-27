@@ -22,7 +22,8 @@ export default function TaxManagement({supabase,company,employees}:Props){
  const emp=staff.find(e=>e.id===selected);
  const annual=Number(emp?.gross||0)*12;
  const currentMonth=new Date().getMonth();
- const months=Math.max(1,12-currentMonth);
+ const fiscalMonth=currentMonth>=3?currentMonth-3:currentMonth+9;
+ const months=Math.max(1,12-fiscalMonth);
  const deductions=Math.min(150000,Number(f.section_80c||0))+Math.min(25000,Number(f.section_80d||0))+Math.min(200000,Number(f.home_loan_interest||0));
  const estimate=useMemo(()=>computeTax(f.tax_regime,annual,Number(f.other_income||0),Number(f.previous_employer_income||0),Number(f.previous_employer_tds||0)+Number(f.current_employer_tds||0),deductions,months),[f,annual,deductions,months]);
  async function load(){if(!company)return;const {data,error}=await supabase.from("paytech_tax_declarations").select("*").eq("company_id",company.id).eq("tax_year","2026-27");if(error)throw error;setRows(data||[])}
