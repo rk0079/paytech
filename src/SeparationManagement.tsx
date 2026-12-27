@@ -54,7 +54,7 @@ export default function SeparationManagement({supabase,company,employees,onChang
    if(payload.bonus_wage_base<=0||payload.calculation_wage_ceiling<=0)throw new Error("Enter the applicable bonus wage base and calculation ceiling.");
    if(payload.bonus_rate<8.33||payload.bonus_rate>20)throw new Error("Bonus rate must be between 8.33% and 20% for this statutory bonus calculation.");
    const {error}=await supabase.from("paytech_employee_bonus_awards").insert(payload);if(error)throw error;
-   setNotice("Bonus award saved as a draft for HR review.");setBonus(v=>({...v,employee_id:"",monthly_wages_for_eligibility:"",eligibility_wage_ceiling:"",eligibility_ceiling_source:"",calculation_wage_ceiling:"",minimum_wage_monthly:"",bonus_wage_base:"",allocable_surplus_reference:""}));await load();
+   setNotice("Bonus award saved as a draft for HR review.");setBonus((v:any)=>({...v,employee_id:"",monthly_wages_for_eligibility:"",eligibility_wage_ceiling:"",eligibility_ceiling_source:"",calculation_wage_ceiling:"",minimum_wage_monthly:"",bonus_wage_base:"",allocable_surplus_reference:""}));await load();
   }catch(e:any){setError(e.message)}finally{setBusy(false)}
  }
  async function reviewBonus(id:string,status:"approved"|"rejected"){
